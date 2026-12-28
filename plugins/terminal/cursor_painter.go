@@ -20,9 +20,7 @@ type CursorPainter func(p *ui.Painter, c CursorPaint)
 type CursorLayer int
 
 const (
-	// CursorUnder kept for compatibility: the rows draw an opaque
-	// background of their own (a repaint erases the row's older glyphs),
-	// so the painter only ever sees CursorOver.
+	// CursorUnder is over the background, under the rows' text.
 	CursorUnder CursorLayer = iota
 	// CursorOver is over the text, under an input method's composition
 	// and the scroll bar.

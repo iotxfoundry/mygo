@@ -582,6 +582,7 @@ func (v *view) paintUnder(p *ui.Painter, r ui.Rect) {
 		v.extendPadding(p, r, ox, oy, cw, ch)
 	}
 	v.paintGutter(p, r)
+	v.paintCursor(p, CursorUnder, r)
 }
 
 // paintGutter paints the band left of the grid the app paints itself
@@ -893,6 +894,7 @@ func (v *view) update(now time.Time, all bool) {
 		v.shownCursor = look
 		if v.painter != nil {
 			// The CursorPainter's layers.
+			v.root.Repaint()
 			v.overlay.Repaint()
 		}
 	}

@@ -3,11 +3,8 @@ package terminal
 import (
 	"bytes"
 	"encoding/binary"
-	"fmt"
 	"hash/maphash"
-	"log/slog"
 	"math"
-	"os"
 	"slices"
 	"unicode/utf8"
 
@@ -125,16 +122,9 @@ func (v *view) layout(r ui.Rect, scale float32) {
 		// band the app paints (Options.GutterPaint).
 		v.ox += int(math.Round(float64(t.opts.GutterWidth * scale)))
 	}
-	if repaintDebug {
-		slog.Info("layout", "ox", v.ox, "cols", v.cols, "gutter", t.opts.GutterWidth)
-	}
 	w, h := int(math.Round(float64(r.W*scale)))-2*v.ox, int(math.Round(float64(r.H*scale)))-2*v.oy
 	v.cols, v.rows = max(w/v.cellW, 1), max(h/v.cellH, 1)
 }
-
-// repaintDebug turns on row paint diagnostics (MYGO_REPAINT_DEBUG).
-// Temporary, for chasing content that stops painting on a real desktop.
-var repaintDebug = os.Getenv("MYGO_REPAINT_DEBUG") != ""
 
 const asciiPrintable = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
 
@@ -641,9 +631,6 @@ const keyText = 5
 // placeholders show in it, its text, the hovered link's underline and the
 // cursor, when it is in the row.
 func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
-	if repaintDebug {
-		slog.Info("drawRow", "y", y, "rect", fmt.Sprintf("%v", r), "rows", len(v.lines))
-	}
 	if y >= len(v.lines) || v.scale == 0 {
 		return
 	}
@@ -653,14 +640,6 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 	line := &v.lines[y]
 	ry := oy + float32(y)*ch
 	band := ui.Rect{X: r.X, Y: ry, W: r.W, H: ch}
-	// Erase the row inside the grid before anything else: a row repaint
-	// is patched over the previous frame, where this row's older glyphs
-	// would otherwise stay under the new ones wherever a cell has no
-	// background of its own. The padding beside the grid keeps what
-	// paintUnder drew.
-	if !v.t.opts.Transparent || v.colors.Background != rgb(v.theme.Background) {
-		p.Fill(ui.Rect{X: ox, Y: ry, W: float32(v.cols) * cw, H: ch}, color(v.colors.Background), 0)
-	}
 	if v.t.opts.RowBackground != nil {
 		// The app's background for this absolute row, under its own
 		// cells: a command block's shading, a highlighted line.
