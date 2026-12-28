@@ -842,6 +842,11 @@ func (v *view) update(now time.Time, all bool) {
 	// The rows' elements: as many as the rows, which paint again where
 	// they changed.
 	v.rows0.Set(len(v.lines))
+	// Erase the whole view and recompose it: the rows paint transparently
+	// over the view, so patching a single row over the previous frame keeps
+	// that row's older glyphs (and, while rows scroll, fragments of other
+	// rows) wherever the new row has no glyph of its own.
+	v.root.Repaint()
 	repaint := func(y int) {
 		if y >= 0 && y < len(v.rowEls) {
 			v.rowEls[y].Repaint()
