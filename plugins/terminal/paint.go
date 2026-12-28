@@ -2,6 +2,9 @@ package terminal
 
 import (
 	"bytes"
+	"fmt"
+	"log/slog"
+	"os"
 	"encoding/binary"
 	"hash/maphash"
 	"math"
@@ -122,9 +125,16 @@ func (v *view) layout(r ui.Rect, scale float32) {
 		// band the app paints (Options.GutterPaint).
 		v.ox += int(math.Round(float64(t.opts.GutterWidth * scale)))
 	}
+	if repaintDebug {
+		slog.Info("layout", "ox", v.ox, "cols", v.cols, "gutter", t.opts.GutterWidth)
+	}
 	w, h := int(math.Round(float64(r.W*scale)))-2*v.ox, int(math.Round(float64(r.H*scale)))-2*v.oy
 	v.cols, v.rows = max(w/v.cellW, 1), max(h/v.cellH, 1)
 }
+
+// repaintDebug turns on row paint diagnostics (MYGO_REPAINT_DEBUG).
+// Temporary, for chasing content that stops painting on a real desktop.
+var repaintDebug = os.Getenv("MYGO_REPAINT_DEBUG") != ""
 
 const asciiPrintable = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
 
@@ -631,6 +641,9 @@ const keyText = 5
 // placeholders show in it, its text, the hovered link's underline and the
 // cursor, when it is in the row.
 func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
+	if repaintDebug {
+		slog.Info("drawRow", "y", y, "rect", fmt.Sprintf("%v", r), "rows", len(v.lines))
+	}
 	if y >= len(v.lines) || v.scale == 0 {
 		return
 	}

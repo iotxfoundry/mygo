@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1379,6 +1380,9 @@ func (t *Terminal) SetGutter(width float32, paint func(*ui.Painter, ui.Rect)) {
 	t.mu.Lock()
 	t.opts.GutterWidth, t.opts.GutterPaint = width, paint
 	t.mu.Unlock()
+	if repaintDebug {
+		slog.Info("SetGutter", "width", width, "term", fmt.Sprintf("%p", t))
+	}
 	t.redraw()
 }
 
