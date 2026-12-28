@@ -323,8 +323,12 @@ type view struct {
 	// barStyle is how the scroll bar looks, the theme's as of the last
 	// paint.
 	barStyle ui.ScrollbarStyle
-	lines    []rowCache
-	shaped   lru
+	// appSymFont is the font the app's decoration symbols
+	// (Options.RowDecorations) shaped last, appSyms their glyphs.
+	appSymFont fontKey
+	appSyms    map[rune][]ui.Glyph
+	lines      []rowCache
+	shaped     lru
 	// spare holds the rows of the refresh before, whose slices the next
 	// refresh's rows take (updateRows); taken marks the rows of the last
 	// refresh the next has taken, and key, keyStyles and graphemes hold a
@@ -854,6 +858,11 @@ func (v *view) update(now time.Time, all bool) {
 		}
 		if v.painter != nil {
 			v.overlay.Repaint()
+		}
+	} else if v.t.opts.RowDecorations != nil {
+		// The app's decorations may change while the rows did not.
+		for y := range v.lines {
+			repaint(y)
 		}
 	} else {
 		for y, m := range v.moved {

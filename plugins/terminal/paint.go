@@ -113,6 +113,7 @@ func (v *view) layout(r ui.Rect, scale float32) {
 		v.baseline = int(math.Round(float64((float32(v.cellH)-(m.Ascent+m.Descent)*scale)/2 + m.Ascent*scale)))
 		v.shaped.clear()
 		v.lines = v.lines[:0]
+		v.appSyms = nil
 	}
 	v.size = [2]float32{r.W, r.H}
 	px, py := t.opts.padding()
@@ -647,6 +648,12 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 			p.Fill(ui.Rect{X: ox, Y: ry, W: float32(v.cols) * cw, H: ch}, c, 0)
 		}
 	}
+	// The app's decorations for this absolute row, drawn with the row's
+	// text in this pass.
+	var appDecos []Decoration
+	if v.t.opts.RowDecorations != nil {
+		appDecos = v.t.opts.RowDecorations(int(v.scrollbar.Offset) + y)
+	}
 	selection := v.theme.Selection
 	if selection.A == 0 {
 		selection = color(v.colors.Foreground).Alpha(0.3)
@@ -654,6 +661,13 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 	v.drawImages(p, belowBackground, ox, oy, y, band)
 	for _, b := range line.bgs {
 		p.Fill(ui.Rect{X: ox + float32(b.x0)*cw, Y: ry, W: float32(b.x1-b.x0) * cw, H: ch}, b.c, 0)
+	}
+	// The app's backgrounds go over the cells' own and under the
+	// selection and the search's matches.
+	for _, d := range appDecos {
+		if d.BG.A > 0 {
+			p.Fill(ui.Rect{X: ox + float32(d.X0)*cw, Y: ry, W: float32(d.X1-d.X0+1) * cw, H: ch}, d.BG, 0)
+		}
 	}
 	if line.sel {
 		p.Fill(ui.Rect{X: ox + float32(line.selA)*cw, Y: ry, W: float32(line.selB-line.selA+1) * cw, H: ch}, selection, 0)
@@ -705,10 +719,52 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 		p.Clip(ui.Rect{X: a, Y: r.Y, W: b - a, H: r.H}, 0, func() { text(v.theme.SelectionText) })
 		p.Clip(ui.Rect{X: b, Y: r.Y, W: r.X + r.W - b, H: r.H}, 0, func() { text(style.Color{}) })
 	}
+	// The app's foregrounds redraw the text of their cells in their
+	// color, where the glyphs sit anyway.
+	for _, d := range appDecos {
+		if d.FG.A == 0 {
+			continue
+		}
+		a := ox + float32(d.X0)*cw
+		p.Clip(ui.Rect{X: a, Y: ry, W: float32(d.X1-d.X0+1) * cw, H: ch}, 0, func() {
+			v.drawText(p, line, ox, ry, cw, ch, base, d.FG)
+		})
+	}
 	v.drawImages(p, aboveText, ox, oy, y, band)
 	for _, h := range v.hoverSpans {
 		if h.Row == y {
 			v.drawDeco(p, deco{h.Col0, h.Col1, vt.UnderlineSingle, v.linkColor(line, h.Col0, h.Col1)}, ox, ry, cw, ch, base)
+		}
+	}
+	// The app's underlines, then its symbols in the row's empty cells:
+	// indent guides, line-end marks.
+	for _, d := range appDecos {
+		if !d.Underline {
+			continue
+		}
+		c := d.FG
+		if c.A == 0 {
+			c = color(v.colors.Foreground)
+		}
+		v.drawDeco(p, deco{d.X0, d.X1, vt.UnderlineSingle, c}, ox, ry, cw, ch, base)
+	}
+	for _, d := range appDecos {
+		if d.Symbol == 0 {
+			continue
+		}
+		c := d.SymbolColor
+		if c.A == 0 {
+			c = color(v.colors.Foreground)
+		}
+		for x := max(d.X0, 0); x <= min(d.X1, v.cols-1); x++ {
+			if v.cellOccupied(y, line, x) {
+				continue
+			}
+			glyphs := v.appSymbol(d.Symbol)
+			if len(glyphs) == 0 {
+				continue
+			}
+			p.Glyphs(glyphs, ox+float32(x)*cw+(cw-glyphs[0].Advance)/2, ry+base, c)
 		}
 	}
 	if !curHere {
@@ -839,6 +895,41 @@ func (v *view) drawText(p *ui.Painter, line *rowCache, ox, ry, cw, ch, base floa
 		d.c = pick(d.c)
 		v.drawDeco(p, d, ox, ry, cw, ch, base)
 	}
+}
+
+// cellOccupied reports whether the cell at column x of the row shows
+// content of its own: text, a drawn box, or a wide character's start or
+// tail. An image placeholder cell counts as empty, for its symbol to
+// go under the image.
+func (v *view) cellOccupied(y int, line *rowCache, x int) bool {
+	for _, run := range line.runs {
+		for _, col := range run.cols {
+			if int(col) == x {
+				return true
+			}
+		}
+	}
+	for _, b := range line.boxes {
+		if b.x == x {
+			return true
+		}
+	}
+	return v.wideAt(y, x) || v.wideAt(y, x-1)
+}
+
+// appSymbol shapes a decoration's symbol in the view's font, keeping the
+// glyphs while the font stays.
+func (v *view) appSymbol(r rune) []ui.Glyph {
+	if v.appSyms == nil || v.appSymFont != v.font {
+		v.appSyms = map[rune][]ui.Glyph{}
+		v.appSymFont = v.font
+	}
+	if g, ok := v.appSyms[r]; ok {
+		return g
+	}
+	g := ui.Shape(string(r), v.fonts[0])
+	v.appSyms[r] = g
+	return g
 }
 
 // linkColor is the color of the hovered link's underline in the line's

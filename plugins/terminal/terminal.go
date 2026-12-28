@@ -72,6 +72,30 @@ const (
 	PaddingExtendAlways
 )
 
+// Decoration is one app-supplied decoration over a run of the grid's
+// cells of a row: a token's color, a highlight, an underline, or a
+// symbol drawn in the run's empty cells, as indent guides are.
+type Decoration struct {
+	// X0 and X1 are the run's first and last cell column, inclusive.
+	X0, X1 int
+	// FG, when not zero alpha, draws the run's text in it, over the
+	// color the search's matches give their text: the app owns what
+	// its decorations show over its own search.
+	FG style.Color
+	// BG, when not zero alpha, fills the run's cells after their own
+	// backgrounds and before the selection and the search's matches,
+	// which keep covering it.
+	BG style.Color
+	// Underline draws a single underline under the run's cells, in FG,
+	// else in the foreground.
+	Underline bool
+	// Symbol draws this rune in every empty cell of the run, in
+	// SymbolColor, else in the foreground: a cell with text, a drawn
+	// box, or a wide character's tail keeps its own content.
+	Symbol      rune
+	SymbolColor style.Color
+}
+
 // Options configure a terminal.
 type Options struct {
 	// Command is the program the terminal runs and its arguments. Empty
@@ -240,6 +264,13 @@ type Options struct {
 	// Zero alpha, or nil, shows the row's own backgrounds only. Called
 	// while the rows paint.
 	RowBackground func(absoluteRow int) style.Color
+	// RowDecorations gives the decorations of an absolute row, counting
+	// from the top of the scrollback, called while the rows paint: the
+	// app colors tokens, highlights matches, and draws symbols with the
+	// text in one pass, so they follow the scrolling and the zooming on
+	// their own, with no layer of the app's over the rows. nil, or a
+	// nil row, decorates nothing.
+	RowDecorations func(absoluteRow int) []Decoration
 	// MinimumContrast is the least contrast text has with its background,
 	// as Ghostty's minimum-contrast: a WCAG ratio from 1 (none, as when
 	// zero) to 21 (black on white). Text with less, as a program's light
@@ -1929,6 +1960,13 @@ func (t *Terminal) renderHold(held bool) {
 	}
 	t.held = held
 	t.rmu.Unlock()
+}
+
+// InvalidateDecorations asks for a frame for the app's decorations
+// (Options.RowDecorations) to show again: call it when their inputs
+// changed while the terminal had no output of its own to refresh by.
+func (t *Terminal) InvalidateDecorations() {
+	t.redraw()
 }
 
 // redraw asks the view for a frame.
