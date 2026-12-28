@@ -9,6 +9,21 @@ with typed Go ↔ TypeScript IPC, or native UI that MyGo draws itself (package
 describes the layers, the threading model, native interop without cgo, the IPC
 wire protocol, TypeScript generation, and the checklist for adding features.
 
+## Fork policy (iotxfoundry)
+
+This is the iotxfoundry fork of [egoist/mygo](https://github.com/egoist/mygo),
+maintained to serve [termx](https://github.com/iotxfoundry/termx) (`replace
+github.com/egoist/mygo => ../mygo`).
+
+- **Large-scale changes for termx are welcome here**: reshaping APIs, splitting
+  packages, or trimming platforms termx does not use. Match termx's needs, not
+  upstream's roadmap.
+- **Keep the module path** `github.com/egoist/mygo`, so termx's `replace` and
+  all imports stay untouched.
+- **Push work to this fork** (`origin`), never open PRs against upstream for
+  fork-only changes. Sync upstream occasionally by rebasing onto `upstream`
+  main; resolve conflicts in favor of what termx needs.
+
 ## Hard rules
 
 - **No cgo**, but to link for phones. Everything must build with
