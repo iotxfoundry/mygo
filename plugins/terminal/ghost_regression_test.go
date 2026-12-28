@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/style"
@@ -17,18 +16,10 @@ func TestGhostFreeScroll(t *testing.T) {
 	for range 4 {
 		tt.Frame()
 	}
-	// 输出风暴: 多批多行, 中间穿插帧.
-	for batch := range 8 {
-		var b strings.Builder
-		for i := range 30 {
-			b.WriteString("row-data-")
-			b.WriteString(string(rune('a' + i%26)))
-			b.WriteString("\r\n")
-		}
-		term.Feed([]byte(b.String()))
-		for range 1 + batch%3 {
-			tt.Frame()
-		}
+	// 逐行输出, 每行之间出一帧: 每帧只脏一行, 走单节点快速补丁路径.
+	for i := range 60 {
+		term.Feed([]byte("row-data-" + string(rune('a'+i%26)) + "-" + string(rune('0'+i%10)) + "\r\n"))
+		tt.Frame()
 	}
 	tt.Frame()
 	settled := tt.Image()
