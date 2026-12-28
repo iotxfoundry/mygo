@@ -89,6 +89,20 @@ func (t *Terminal) CursorRow() (row int, alt bool) {
 	return t.term.ScrollbackRows() + y, false
 }
 
+// GridMetrics returns where the grid starts in the mounted view, the size
+// of a cell, and the columns and rows it shows, all in the view's units;
+// ok is false until a view drew the terminal. An app drawing over the rows
+// places its overlays with these, exactly as the cells are placed.
+func (t *Terminal) GridMetrics() (left, top, cellW, cellH float32, cols, rows int, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	v := t.v
+	if v == nil || v.scale == 0 || v.cellW == 0 || v.cellH == 0 {
+		return 0, 0, 0, 0, 0, 0, false
+	}
+	return float32(v.ox) / v.scale, float32(v.oy) / v.scale, float32(v.cellW) / v.scale, float32(v.cellH) / v.scale, v.cols, v.rows, true
+}
+
 // RowMetrics returns the height of a row where a view shows the terminal
 // and the first row's distance from the view's top, in the view's units;
 // ok is false until a view drew it.

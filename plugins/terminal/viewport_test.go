@@ -99,3 +99,27 @@ func TestRowMetrics(t *testing.T) {
 		t.Errorf("a point in the third row is in row %d", row)
 	}
 }
+
+func TestGridMetrics(t *testing.T) {
+	loadLib(t)
+	term, err := New(Options{Conn: newPipe()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	if _, _, _, _, _, _, ok := term.GridMetrics(); ok {
+		t.Error("GridMetrics: ok before a view drew it")
+	}
+	newTester(func() { View(term).Style(style.Width(style.Fill), style.Height(style.Fill)).AutoFocus() }, 400, 200)
+	left, top, cellW, cellH, cols, rows, ok := term.GridMetrics()
+	if !ok || left <= 0 || top <= 0 || cellW <= 0 || cellH <= 0 || cols <= 0 || rows <= 0 {
+		t.Fatalf("GridMetrics = %v, %v, %v, %v, %v, %v, %v", left, top, cellW, cellH, cols, rows, ok)
+	}
+	term.mu.Lock()
+	v := term.v
+	col, row := v.cellAt(left+cellW*2.5, top+cellH*1.5)
+	term.mu.Unlock()
+	if col != 2 || row != 1 {
+		t.Errorf("a point in cell (2,1) is in cell (%d,%d)", col, row)
+	}
+}
