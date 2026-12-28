@@ -978,7 +978,9 @@ func (v *view) drawPreedit(p *ui.Painter, ox, oy, cw, ch, base float32) {
 // its colors are its own.
 func (v *view) drawScrollbar(p *ui.Painter, r ui.Rect) {
 	v.barStyle = ui.ScrollbarStyle{}.Resolve(p.Theme())
-	if !v.inView && !v.barHeld && !p.Preferences().AlwaysShowScrollbars {
+	// 终端自带底色, 不画界面主题的滚动条轨道; 否则浅色主题的白色轨道会盖在深色终端上.
+	v.barStyle.Track = style.Transparent
+	if !v.inView && !v.barHeld && !v.t.opts.AlwaysShowScrollbar && !p.Preferences().AlwaysShowScrollbars {
 		return
 	}
 	b := bar(v.scrollbar, r)

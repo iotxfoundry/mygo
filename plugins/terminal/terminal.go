@@ -126,6 +126,9 @@ type Options struct {
 	// OnExit, Done and ExitCode are the same either way.
 	NoExitMessage bool
 
+	// AlwaysShowScrollbar keeps the scroll bar showing while there is
+	// scrollback, not only while the pointer is over the view or drags it.
+	AlwaysShowScrollbar bool
 	// Font is the font of the text: the system's monospaced font at 13
 	// DIPs when zero.
 	Font Font
@@ -1379,6 +1382,15 @@ func (t *Terminal) SetMinimumContrast(ratio float32) {
 	t.opts.MinimumContrast = ratio
 	t.mu.Unlock()
 	t.redraw()
+}
+
+// FontSize returns the size in DIPs of the font the view draws, as zooms
+// changed it.
+func (t *Terminal) FontSize() float32 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	f := t.font()
+	return f.key(1).size
 }
 
 // SetGutter changes the band left of the grid the app paints itself, as

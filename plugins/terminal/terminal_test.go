@@ -368,6 +368,54 @@ func TestScrollbarFollowsPreference(t *testing.T) {
 	}
 }
 
+// AlwaysShowScrollbar keeps the bar showing once there is scrollback,
+// with the pointer away.
+func TestScrollbarAlwaysShown(t *testing.T) {
+	loadLib(t)
+	term, err := New(Options{Conn: newPipe(), AlwaysShowScrollbar: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	tt := newTester(func() { show(term) }, 400, 200)
+	shows := func(y int) bool {
+		img := tt.Image()
+		s := img.Bounds().Dx() / 400
+		return img.RGBAAt(395*s, y*s) != img.RGBAAt(380*s, y*s)
+	}
+	tt.Frame()
+	if shows(188) {
+		t.Error("the bar shows with no scrollback")
+	}
+	term.Feed([]byte(lines(0, 100, "line ")))
+	tt.Frame()
+	if !shows(188) {
+		t.Error("the bar does not show with scrollback and the pointer away")
+	}
+}
+
+// FontSize reports the font size zooms changed, in DIPs.
+func TestFontSizeAfterZoom(t *testing.T) {
+	loadLib(t)
+	term, err := New(Options{Conn: newPipe()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	base := term.FontSize()
+	if base <= 0 {
+		t.Fatalf("FontSize = %v, want positive", base)
+	}
+	term.zoom(Zoom{Steps: 2})
+	if got := term.FontSize(); got != base+2 {
+		t.Errorf("after zoom +2, FontSize = %v, want %v", got, base+2)
+	}
+	term.zoom(Zoom{Reset: true})
+	if got := term.FontSize(); got != base {
+		t.Errorf("after reset, FontSize = %v, want %v", got, base)
+	}
+}
+
 // A match that wraps from a row above the viewport shows on the rows of it
 // that the viewport shows.
 func TestSearchWrappedMatch(t *testing.T) {
