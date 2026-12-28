@@ -16,15 +16,12 @@ func TestCursorPainter(t *testing.T) {
 	var calls []CursorPaint
 	painter := func(p *ui.Painter, c CursorPaint) {
 		calls = append(calls, c)
-		if c.Layer == CursorUnder && c.Shown {
-			// A block a cell to the right of the cursor, in blue.
+		if c.Layer == CursorOver && c.Shown {
+			// A block a cell to the right of the cursor, in blue, over the
+			// row's own background.
 			r := c.Cell
 			r.X += c.CellSize.Width
 			p.Fill(r, style.RGB(0, 0, 255), 0)
-		}
-		if c.Layer == CursorOver && c.Shown {
-			r := c.Cell
-			r.X += c.CellSize.Width
 			c.DrawText(p, r, style.RGB(0, 255, 0))
 		}
 	}
@@ -45,7 +42,9 @@ func TestCursorPainter(t *testing.T) {
 	for _, c := range calls {
 		layers[c.Layer] = true
 	}
-	if !layers[CursorUnder] || !layers[CursorOver] {
+	// The rows erase and paint inside the grid, so the painter only sees
+	// the over layer.
+	if !layers[CursorOver] {
 		t.Fatalf("layers painted: %v", layers)
 	}
 	last := calls[len(calls)-1]

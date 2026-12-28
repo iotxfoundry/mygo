@@ -227,6 +227,11 @@ type Options struct {
 	// leaves the band with the background. Paints nothing without
 	// GutterWidth.
 	GutterPaint func(p *ui.Painter, r ui.Rect)
+	// OnNewOutput runs on the terminal's output goroutine after a read of
+	// the program's output was processed, once per read: an app that
+	// annotates rows (timestamps, marks) annotates as the rows appear
+	// instead of polling. Runs even when the read had no visible effect.
+	OnNewOutput func()
 	// RowBackground gives the background of a full row of the grid, the
 	// absolute row counting from the top of the scrollback, under the
 	// row's own cells: a command block's shading, a highlighted line.
@@ -1097,6 +1102,7 @@ func (t *Terminal) write(p []byte) {
 	var programVersion uint64
 	onDirChange := t.opts.OnDirChange
 	onShellStatus := t.opts.OnShellStatus
+	onNewOutput := t.opts.OnNewOutput
 	if t.term != nil {
 		t.resetLeftModes()
 		if runtime.GOOS == "windows" {
@@ -1157,6 +1163,9 @@ func (t *Terminal) write(p []byte) {
 	}
 	if programVersion != 0 {
 		t.notifyProgramStatus(programVersion)
+	}
+	if onNewOutput != nil {
+		onNewOutput()
 	}
 	t.redraw()
 }

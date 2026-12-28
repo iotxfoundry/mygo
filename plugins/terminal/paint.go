@@ -2,12 +2,12 @@ package terminal
 
 import (
 	"bytes"
-	"fmt"
-	"log/slog"
-	"os"
 	"encoding/binary"
+	"fmt"
 	"hash/maphash"
+	"log/slog"
 	"math"
+	"os"
 	"slices"
 	"unicode/utf8"
 
@@ -653,6 +653,14 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 	line := &v.lines[y]
 	ry := oy + float32(y)*ch
 	band := ui.Rect{X: r.X, Y: ry, W: r.W, H: ch}
+	// Erase the row inside the grid before anything else: a row repaint
+	// is patched over the previous frame, where this row's older glyphs
+	// would otherwise stay under the new ones wherever a cell has no
+	// background of its own. The padding beside the grid keeps what
+	// paintUnder drew.
+	if !v.t.opts.Transparent || v.colors.Background != rgb(v.theme.Background) {
+		p.Fill(ui.Rect{X: ox, Y: ry, W: float32(v.cols) * cw, H: ch}, color(v.colors.Background), 0)
+	}
 	if v.t.opts.RowBackground != nil {
 		// The app's background for this absolute row, under its own
 		// cells: a command block's shading, a highlighted line.
