@@ -41,6 +41,7 @@ import (
 
 	"github.com/egoist/mygo/plugins/terminal/internal/pty"
 	"github.com/egoist/mygo/plugins/terminal/internal/vt"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
@@ -212,6 +213,25 @@ type Options struct {
 	// (PaddingExtend, PaddingExtendAlways), so that a full-screen
 	// program's colors reach the edges of the view.
 	PaddingColor PaddingColor
+	// GutterWidth is the width in DIPs of a band left of the grid that
+	// the app paints itself (Options.GutterPaint): margins, line
+	// numbers, fold marks. The grid and all of its geometry (cells,
+	// selection, cursor, the pointer's cell) start after the band, and
+	// the columns fit the width that is left. Zero shows no band.
+	GutterWidth float32
+	// GutterPaint paints the band GutterWidth wide along the view's full
+	// height, called after the background and the padding's extension,
+	// before the rows: the app draws its margins over it, aligned by
+	// Viewport and RowMetrics as an app drawing over the rows does. nil
+	// leaves the band with the background. Paints nothing without
+	// GutterWidth.
+	GutterPaint func(p *ui.Painter, r ui.Rect)
+	// RowBackground gives the background of a full row of the grid, the
+	// absolute row counting from the top of the scrollback, under the
+	// row's own cells: a command block's shading, a highlighted line.
+	// Zero alpha, or nil, shows the row's own backgrounds only. Called
+	// while the rows paint.
+	RowBackground func(absoluteRow int) style.Color
 	// MinimumContrast is the least contrast text has with its background,
 	// as Ghostty's minimum-contrast: a WCAG ratio from 1 (none, as when
 	// zero) to 21 (black on white). Text with less, as a program's light
@@ -1350,6 +1370,23 @@ func (t *Terminal) SetMinimumContrast(ratio float32) {
 	t.opts.MinimumContrast = ratio
 	t.mu.Unlock()
 	t.redraw()
+}
+
+// SetGutter changes the band left of the grid the app paints itself, as
+// Options.GutterWidth and Options.GutterPaint: a width change refits the
+// grid to the width that is left, and with it every cell coordinate.
+func (t *Terminal) SetGutter(width float32, paint func(*ui.Painter, ui.Rect)) {
+	t.mu.Lock()
+	t.opts.GutterWidth, t.opts.GutterPaint = width, paint
+	t.mu.Unlock()
+	t.redraw()
+}
+
+// GutterWidth returns the width in DIPs of the band left of the grid
+// (Options.GutterWidth), for an app drawing over the rows to keep its
+// overlays to the right of it.
+func (t *Terminal) GutterWidth() float32 {
+	return t.opts.GutterWidth
 }
 
 // UseTheme gives a terminal no view shows the colors of one that does, as

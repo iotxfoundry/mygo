@@ -574,14 +574,30 @@ func (v *view) paintRoot(p *ui.Painter, r ui.Rect) {
 }
 
 // paintUnder paints what shows under the rows: the row above them, the
-// padding and the cursor's painter.
+// padding, the app's gutter band and the cursor's painter.
 func (v *view) paintUnder(p *ui.Painter, r ui.Rect) {
 	v.drawAbove(p, r)
 	if v.t.opts.PaddingColor != PaddingBackground {
 		ox, oy, cw, ch, _ := v.grid(r)
 		v.extendPadding(p, r, ox, oy, cw, ch)
 	}
+	v.paintGutter(p, r)
 	v.paintCursor(p, CursorUnder, r)
+}
+
+// paintGutter paints the band left of the grid the app paints itself
+// (Options.GutterPaint): the margins, line numbers and marks of an app
+// that keeps them with the terminal's own background and scroll.
+func (v *view) paintGutter(p *ui.Painter, r ui.Rect) {
+	if v.t.opts.GutterPaint == nil || v.scale == 0 || v.t.opts.GutterWidth <= 0 {
+		return
+	}
+	// The band spans the view's whole box, whatever rect the repaint
+	// damaged; the painter clips to it.
+	gw := int(math.Round(float64(v.t.opts.GutterWidth * v.scale)))
+	s := v.scale
+	x := (float32(math.Round(float64(v.box.X*s))) + float32(v.ox-gw)) / s
+	v.t.opts.GutterPaint(p, ui.Rect{X: x, Y: v.box.Y, W: float32(gw) / s, H: v.box.H})
 }
 
 // grid returns where the grid starts in the window, the size of a cell

@@ -117,6 +117,11 @@ func (v *view) layout(r ui.Rect, scale float32) {
 	v.size = [2]float32{r.W, r.H}
 	px, py := t.opts.padding()
 	v.ox, v.oy = int(math.Round(float64(px*scale))), int(math.Round(float64(py*scale)))
+	if t.opts.GutterWidth > 0 {
+		// The grid, and with it every cell coordinate, starts after the
+		// band the app paints (Options.GutterPaint).
+		v.ox += int(math.Round(float64(t.opts.GutterWidth * scale)))
+	}
 	w, h := int(math.Round(float64(r.W*scale)))-2*v.ox, int(math.Round(float64(r.H*scale)))-2*v.oy
 	v.cols, v.rows = max(w/v.cellW, 1), max(h/v.cellH, 1)
 }
@@ -635,6 +640,13 @@ func (v *view) drawRow(p *ui.Painter, y int, r ui.Rect) {
 	line := &v.lines[y]
 	ry := oy + float32(y)*ch
 	band := ui.Rect{X: r.X, Y: ry, W: r.W, H: ch}
+	if v.t.opts.RowBackground != nil {
+		// The app's background for this absolute row, under its own
+		// cells: a command block's shading, a highlighted line.
+		if c := v.t.opts.RowBackground(int(v.scrollbar.Offset) + y); c.A > 0 {
+			p.Fill(ui.Rect{X: ox, Y: ry, W: float32(v.cols) * cw, H: ch}, c, 0)
+		}
+	}
 	selection := v.theme.Selection
 	if selection.A == 0 {
 		selection = color(v.colors.Foreground).Alpha(0.3)
